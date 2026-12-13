@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Netflix Movie Recommender</title>
+    <style>
+      :root { color-scheme: dark; font-family: Arial, sans-serif; }
+      body { margin: 0; min-height: 100vh; background: #141414; color: #fff; }
+      main { max-width: 1100px; margin: 0 auto; padding: 48px 24px; }
+      h1 { color: #e50914; text-align: center; font-size: clamp(36px, 7vw, 64px); margin: 0 0 16px; }
+      .subtitle { text-align: center; color: #ddd; font-size: 20px; margin-bottom: 36px; }
+      .controls { display: flex; gap: 12px; max-width: 720px; margin: 0 auto 36px; }
+      select, button { border: 0; border-radius: 8px; padding: 14px 16px; font-size: 16px; }
+      select { flex: 1; background: #242424; color: #fff; }
+      button { background: #e50914; color: #fff; font-weight: bold; cursor: pointer; }
+      button:disabled { opacity: .65; cursor: wait; }
+      .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
+      .card { background: #1f1f1f; border-radius: 12px; padding: 18px; text-align: center; min-height: 140px; }
+      .card h2 { font-size: 18px; }
+      .card a { color: #fff; text-decoration: none; display: inline-block; margin-top: 12px; padding: 10px 12px; background: #e50914; border-radius: 8px; }
+      #status { text-align: center; color: #aaa; }
+      @media (max-width: 800px) { .grid { grid-template-columns: repeat(2, 1fr); } .controls { flex-direction: column; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>NETFLIX MOVIE RECOMMENDER</h1>
+      <div class="subtitle">Find movies similar to your favorite one.</div>
+      <div class="controls">
+        <select id="movie" aria-label="Choose a movie"></select>
+        <button id="recommend" type="button">Recommend Movies</button>
+      </div>
+      <p id="status"></p>
+      <section class="grid" id="results"></section>
+    </main>
+    <script>
+      async function initialize() {
+        const response = await fetch("./movies.json");
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Unable to load movies");
+        const select = document.getElementById("movie");
+        data.forEach(title => select.add(new Option(title, title)));
+      }
+
+      document.getElementById("recommend").addEventListener("click", async event => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        document.getElementById("status").textContent = "Finding recommendations...";
+        const title = document.getElementById("movie").value;
+        try {
+          const [moviesResponse, similarityResponse] = await Promise.all([fetch("./movies.json"), fetch("./similarity.json")]);
+          const movies = await moviesResponse.json();
+          const similarity = await similarityResponse.json();
+          const index = movies.indexOf(title);
+          if (index < 0) throw new Error("Movie not found");
+          const matches = similarity[index].map((score, i) => ({ title: movies[i], score, i })).sort((a, b) => b.score - a.score).slice(1, 6);
+          document.getElementById("status").textContent = "";
+          document.getElementById("results").innerHTML = matches.map(({ title: movie }) =>
+            `<article class="card"><h2>${movie}</h2><a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(movie + " trailer")}">Watch Trailer</a></article>`
+          ).join("");
+        } catch (error) {
+          document.getElementById("status").textContent = error.message;
+        } finally {
+          button.disabled = false;
+        }
+      });
+
+      initialize().catch(error => document.getElementById("status").textContent = error.message);
+    </script>
+  </body>
+</html>
