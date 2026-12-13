@@ -2,6 +2,10 @@ import streamlit as st
 import pickle
 import pandas as pd
 import requests
+import os
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent
 
 # ---------------- PAGE CONFIG ----------------
 st.set_page_config(
@@ -107,17 +111,33 @@ div.stButton > button:hover {
 """, unsafe_allow_html=True)
 
 # ---------------- LOAD DATA ----------------
-movies_dict = pickle.load(open('movie_dict.pkl', 'rb'))
-movies = pd.DataFrame(movies_dict)
+try:
+    with (BASE_DIR / 'movie_dict.pkl').open('rb') as file:
+        movies_dict = pickle.load(file)
+    movies = pd.DataFrame(movies_dict)
 
-similarity = pickle.load(open('similarity.pkl', 'rb'))
+    with (BASE_DIR / 'similarity.pkl').open('rb') as file:
+        similarity = pickle.load(file)
+except FileNotFoundError:
+    st.error(
+        "Model files are missing. Run "
+        "`python movies-recommender-system/build_model.py` "
+        "before starting the app."
+    )
+    st.stop()
 
 # ---------------- FETCH POSTER ----------------
 def fetch_poster(movie_id):
+    api_key = os.getenv("TMDB_API_KEY")
+    if not api_key:
+        return "https://via.placeholder.com/500x750?text=Poster+Unavailable"
 
-    url = f"https://api.themoviedb.org/3/movie/{movie_id}?api_key=969b48b2bc370220f87edb147152cd04&language=en-US"
-
-    data = requests.get(url).json()
+    url = f"https://api.themoviedb.org/3/movie/{movie_id}"
+    data = requests.get(
+        url,
+        params={"api_key": api_key, "language": "en-US"},
+        timeout=10,
+    ).json()
 
     poster_path = data.get('poster_path')
 
